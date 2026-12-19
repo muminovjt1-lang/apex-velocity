@@ -29,6 +29,7 @@ function Studio({ o, garage }: Props) {
   const { size, camera } = useThree();
   const portrait = size.width / size.height < 1;
   const angle = useRef(0.84);
+  const walls = useRef<T.Group>(null);
   useEffect(() => {
     const z =
       camera instanceof T.PerspectiveCamera
@@ -45,7 +46,7 @@ function Studio({ o, garage }: Props) {
       const a = angle.current,
         dist = Math.max(
           6.4,
-          (portrait ? 6.5 : 12.4) / (size.width / size.height),
+          (portrait ? 8.2 : 12.4) / (size.width / size.height),
         );
       const dir = new T.Vector3(-Math.sin(a), 0, -Math.cos(a));
       const center = new T.Vector3(-Math.cos(a), 0, Math.sin(a)).multiplyScalar(
@@ -56,11 +57,19 @@ function Studio({ o, garage }: Props) {
       camera.position.y = 1.68 + dist * 0.054;
       camera.lookAt(center);
     }
+    // Only render wall panels on the far side, even when portrait framing
+    // or garage zoom places the camera outside the studio ring.
+    walls.current?.children.forEach((panel) => {
+      const yaw = panel.rotation.y;
+      panel.visible =
+        camera.position.x * Math.sin(yaw) + camera.position.z * Math.cos(yaw) <
+        1;
+    });
   });
   return (
     <>
       <color attach="background" args={["#0a1422"]} />
-      <fog attach="fog" args={["#111e2a", 9, 32]} />
+      <fog attach="fog" args={["#111e2a", 14, 42]} />
       <primitive object={car.root} />
       <hemisphereLight intensity={1.1} color="#e1eeff" groundColor="#495362" />
       <directionalLight
@@ -85,32 +94,38 @@ function Studio({ o, garage }: Props) {
           <meshBasicMaterial color={i === 1 ? "#70eaff" : "#859cb3"} />
         </mesh>
       ))}
-      {Array.from({ length: 32 }, (_, i) => i).map((i) => (
-        <group key={i} rotation-y={(i * Math.PI) / 16}>
-          <group position-z={9}>
-            <mesh position-y={3}>
-              <boxGeometry args={[1.73, 7, 0.18]} />
-              <meshStandardMaterial
-                color={i % 2 ? "#192637" : "#101b29"}
-                metalness={0.8}
-                roughness={0.35}
-              />
-            </mesh>
-            {[0.25, 1.93, 2.02, 4.6].map((y) => (
-              <mesh key={y} position={[0, y, -0.115]}>
-                <boxGeometry args={[1.78, y === 1.93 ? 0.065 : 0.019, 0.025]} />
-                <meshBasicMaterial color={i % 8 < 2 ? "#ff5d12" : "#5eeaff"} />
+      <group ref={walls}>
+        {Array.from({ length: 32 }, (_, i) => i).map((i) => (
+          <group key={i} rotation-y={(i * Math.PI) / 16}>
+            <group position-z={9}>
+              <mesh position-y={3}>
+                <boxGeometry args={[1.73, 7, 0.18]} />
+                <meshStandardMaterial
+                  color={i % 2 ? "#192637" : "#101b29"}
+                  metalness={0.8}
+                  roughness={0.35}
+                />
               </mesh>
-            ))}
-            {i % 4 === 0 && (
-              <mesh position={[0, 3, -0.22]} rotation-z={0.32}>
-                <boxGeometry args={[0.17, 5.9, 0.08]} />
-                <meshBasicMaterial color="#edffff" />
-              </mesh>
-            )}
+              {[0.25, 1.93, 2.02, 4.6].map((y) => (
+                <mesh key={y} position={[0, y, -0.115]}>
+                  <boxGeometry
+                    args={[1.78, y === 1.93 ? 0.065 : 0.019, 0.025]}
+                  />
+                  <meshBasicMaterial
+                    color={i % 8 < 2 ? "#ff5d12" : "#5eeaff"}
+                  />
+                </mesh>
+              ))}
+              {i % 4 === 0 && (
+                <mesh position={[0, 3, -0.22]} rotation-z={0.32}>
+                  <boxGeometry args={[0.17, 5.9, 0.08]} />
+                  <meshBasicMaterial color="#edffff" />
+                </mesh>
+              )}
+            </group>
           </group>
-        </group>
-      ))}
+        ))}
+      </group>
       {garage && (
         <OrbitControls
           target={[0, 0.64, 0]}
